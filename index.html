@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quiz App</title>
+
+    <style>
+        body {
+            font-family: "Poppins", sans-serif;
+            background: linear-gradient(135deg, #74ebd5, #9face6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        #quiz-container {
+            background: #fff;
+            border-radius: 16px;
+            padding: 30px 40px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            width: 420px;
+            text-align: left;
+            position: relative;
+        }
+
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-top: 12px;
+        }
+
+        #timer {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-weight: bold;
+            color: #e91e63;
+        }
+
+        /* Progress */
+        #progress-wrap {
+            margin-top: 5px;
+            margin-bottom: 15px;
+        }
+
+        #progress-text {
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        #progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #eaeaea;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        #progress-fill {
+            height: 100%;
+            width: 0%;
+            background: #4caf50;
+            transition: width 0.25s ease;
+        }
+
+        label {
+            display: block;
+            background: #f4f4f4;
+            margin: 8px 0;
+            padding: 10px;
+            border-radius: 8px;
+            transition: background 0.3s;
+            cursor: pointer;
+        }
+
+        label:hover {
+            background: #e0e0e0;
+        }
+
+        input[type="radio"] {
+            margin-right: 10px;
+        }
+
+        #buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            gap: 10px;
+        }
+
+        button {
+            background: #4caf50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #388e3c;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="quiz-container">
+        <div id="timer">Time: 60s</div>
+
+        <div id="progress-wrap">
+            <div id="progress-text">
+                <span id="progress-count">0 / 0</span>
+                <span id="progress-percent">0%</span>
+            </div>
+            <div id="progress-bar">
+                <div id="progress-fill"></div>
+            </div>
+        </div>
+
+        <h2 id="question">Question text will go here</h2>
+
+        <form id="quiz-form">
+            <label>
+                <input type="radio" name="answer" value="a" />
+                <span id="option-a">Option A</span>
+            </label>
+
+            <label>
+                <input type="radio" name="answer" value="b" />
+                <span id="option-b">Option B</span>
+            </label>
+
+            <label>
+                <input type="radio" name="answer" value="c" />
+                <span id="option-c">Option C</span>
+            </label>
+
+            <label>
+                <input type="radio" name="answer" value="d" />
+                <span id="option-d">Option D</span>
+            </label>
+
+            <div id="buttons">
+                <button id="prev-btn" type="button">Previous</button>
+                <button id="next-btn" type="submit">Submit</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        const quizData = [
+            {
+                question: "What does HTML stand for?",
+                a: "Hyper Text Markup Language",
+                b: "HighText Machine Language",
+                c: "Hyperlink and Text Markup Language",
+                d: "Home Tool Markup Language",
+                correct: "a",
+            },
+            {
+                question: "What does CSS stand for?",
+                a: "Computer Style Sheets",
+                b: "Cascading Style Sheets",
+                c: "Creative Style System",
+                d: "Colorful Style Syntax",
+                correct: "b",
+            },
+            {
+                question: "Which of the following is not a programming language?",
+                a: "Python",
+                b: "Java",
+                c: "HTML",
+                d: "C++",
+                correct: "c",
+            },
+        ];
+
+        // Fisher–Yates shuffle (proper random shuffle)
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        let currentQuestion = 0;
+        let selections = [];
+
+        let timeLeft = 60;
+        let timerInterval = null;
+
+        const quizContainer = document.getElementById("quiz-container");
+        const questionEl = document.getElementById("question");
+        const timerEl = document.getElementById("timer");
+        const quizForm = document.getElementById("quiz-form");
+        const prevBtn = document.getElementById("prev-btn");
+
+        const optionA = document.getElementById("option-a");
+        const optionB = document.getElementById("option-b");
+        const optionC = document.getElementById("option-c");
+        const optionD = document.getElementById("option-d");
+
+        const progressCountEl = document.getElementById("progress-count");
+        const progressPercentEl = document.getElementById("progress-percent");
+        const progressFillEl = document.getElementById("progress-fill");
+
+        function setRadioSelection(value) {
+            document.querySelectorAll('input[name="answer"]').forEach((input) => {
+                input.checked = input.value === value;
+            });
+        }
+
+        function clearRadioSelection() {
+            document.querySelectorAll('input[name="answer"]').forEach((input) => {
+                input.checked = false;
+            });
+        }
+
+        function getSelectedAnswer() {
+            const selected = document.querySelector('input[name="answer"]:checked');
+            return selected ? selected.value : null;
+        }
+
+        // Progress = answered questions / total
+        function updateProgress() {
+            const total = quizData.length;
+            const completed = selections.filter((v) => v !== null).length;
+            const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+            progressCountEl.textContent = `${completed} / ${total}`;
+            progressPercentEl.textContent = `${percent}%`;
+            progressFillEl.style.width = `${percent}%`;
+        }
+
+        function loadQuiz() {
+            const q = quizData[currentQuestion];
+
+            questionEl.textContent = q.question;
+            optionA.textContent = q.a;
+            optionB.textContent = q.b;
+            optionC.textContent = q.c;
+            optionD.textContent = q.d;
+
+            prevBtn.disabled = currentQuestion === 0;
+
+            const saved = selections[currentQuestion];
+            if (saved) setRadioSelection(saved);
+            else clearRadioSelection();
+
+            updateProgress();
+        }
+
+        function startTimer() {
+            timerEl.textContent = `Time: ${timeLeft}s`;
+
+            timerInterval = setInterval(() => {
+                timeLeft -= 1;
+                timerEl.textContent = `Time: ${timeLeft}s`;
+
+                if (timeLeft <= 0) {
+                    showResult("Time’s Up!");
+                }
+            }, 1000);
+        }
+
+        function computeScore() {
+            let score = 0;
+            for (let i = 0; i < quizData.length; i++) {
+                if (selections[i] === quizData[i].correct) score++;
+            }
+            return score;
+        }
+
+        function showResult(message = "Quiz Completed!") {
+            if (timerInterval) clearInterval(timerInterval);
+
+            const score = computeScore();
+
+            quizContainer.innerHTML = `
+        <h2>${message}</h2>
+        <p>Your score: <strong>${score}</strong> / ${quizData.length}</p>
+        <button onclick="location.reload()">Restart Quiz</button>
+      `;
+        }
+
+        // Save answer immediately when changed (helps with restoring on Previous)
+        document.querySelectorAll('input[name="answer"]').forEach((input) => {
+            input.addEventListener("change", () => {
+                selections[currentQuestion] = getSelectedAnswer();
+                updateProgress();
+            });
+        });
+
+        prevBtn.addEventListener("click", () => {
+            if (currentQuestion > 0) {
+                currentQuestion -= 1;
+                loadQuiz();
+            }
+        });
+
+        quizForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+
+            const selectedAnswer = getSelectedAnswer();
+            if (!selectedAnswer) {
+                alert("Please select an answer before submitting!");
+                return;
+            }
+
+            selections[currentQuestion] = selectedAnswer;
+            updateProgress();
+
+            currentQuestion += 1;
+
+            if (currentQuestion < quizData.length) {
+                loadQuiz();
+            } else {
+                showResult("Quiz Completed!");
+            }
+        });
+
+        window.addEventListener("load", () => {
+            // Randomize question order every load
+            shuffleArray(quizData);
+
+            // Reset selections for the shuffled quiz
+            selections = new Array(quizData.length).fill(null);
+
+            loadQuiz();
+            startTimer();
+            updateProgress();
+        });
+    </script>
+</body>
+
+</html>
